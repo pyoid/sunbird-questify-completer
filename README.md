@@ -43,9 +43,9 @@ in **Settings → Sunbird** install a plugin from a file and pick it.
 
 **Then:**
 1. Turn **Questify Completer** on and open its page.
-2. Turn on **I understand the risk**. Until you do, it only watches.
+2. Turn on **I understand the risk**. Until you do, it tracks quests in read-only mode; automation stays disabled.
 3. Pick your **Quest types**. Only video is on by default.
-4. Open Discord's Quests page, or press the **Quests** button.
+4. Open Discord's Quests page, press the **Quests** button, or use `/quests refresh` to retrieve the latest quest list.
 
 It asks for two permissions, which the plugin page lists:
 - `discord`: quest API calls, made as you through the client's own session.
@@ -65,10 +65,12 @@ so remove the old plugin and install again.
 | Activity achievement | reports progress to the activity's own server (below) | off |
 | Stream | **not automated.** Discord checks for a real Go Live with a viewer, so no plugin can fake it | — |
 
-Quests run one at a time, soonest-expiring first. Discord's rate limits are respected,
-including the lockout on accepting quests, which is remembered across restarts. Everything
-stops at once if you lock the plugin, turn it off, or switch accounts, so nothing goes out
-as the wrong account.
+Quests run one at a time in the selected priority order. **Time Priority** puts earliest-expiring quests first.
+**Orb Value** prioritizes Orb rewards, highest first, breaking ties by earliest expiry. Discord's rate limits are respected,
+including the lockout on accepting quests, which is remembered across restarts. Automation stops when you
+lock the plugin or turn it off. An account switch cancels the active run, resets account-scoped state, and refreshes
+the newly active account. Responses are checked against the active account before their
+quest data is used. Read-only quest tracking remains available while automation is locked.
 
 **Several accounts signed in?** Discord on desktop keeps every signed-in account connected,
 and the plugin can see all of their quest traffic. It only uses quest data stamped with the
@@ -125,9 +127,9 @@ Open it from the **Quests button in the chat header**, a notification, the plugi
 or `/quests board`. It's laid out in three rows, in this order:
 
 ```
-🔮 1,000 Orbs up for grabs
-🎁 1 to claim   ·   ⚡ 2 in the queue   ·   ✋ 1 needs you
-⏱️ Everything queued is done in about 3m
+🔮 1,000 Orbs in tracked quests
+🎁 1 ready to claim   ·   ⚡ 2 queued or active   ·   ✋ 1 need attention
+⏱️ Estimated remaining queue time: 3m
 [Refresh] [Stop all]
 
 🎁  READY TO CLAIM  ·  1           300 Orbs waiting for you
@@ -140,7 +142,7 @@ or `/quests board`. It's laid out in three rows, in this order:
                           Up next · ~1m 3s                          [Stop] [Skip]
 
 ✋  NEEDS YOU  ·  1
-   • Stream it  —  stream quest: Go Live with someone watching
+   • Stream it  —  stream quest: use a real Go Live session with a viewer
 ```
 
 - **Ready to claim:** finished quests and what they pay, with **Claim** or **Claim all**.
@@ -165,7 +167,7 @@ hide those rows, not add to them. So the board lives behind the chat header butt
 with a real progress bar, its reward and what's queued, plus Board and Stop buttons. It's gone
 when nothing runs.
 
-**`/quests`** `board`, `status`, `run`, `stop`, `claim`, `start <quest>`, `skip <quest>`,
+**`/quests`** `board`, `status`, `refresh`, `run`, `stop`, `claim`, `start <quest>`, `skip <quest>`,
 `unskip <quest>`.
 
 ## Settings
@@ -176,10 +178,12 @@ when nothing runs.
 | Auto-complete | on | Off means manual: press Start on the board. |
 | Auto-accept quests | off | Also accept quests you haven't. Waits out Discord's lockout. |
 | Quest types | Video | Video / Games / Activities. |
+| Quest list priority | Time Priority | Time Priority or Orb Value. |
+| Show claimed quests | off | Include quests Discord reports as already claimed. |
 | Rewards | all | Orbs, collectibles, in-game items, codes, Nitro trials. |
 | Video pace | Real-time | Catch up only speeds up quests you accepted a while ago. |
 | Claim rewards automatically | off | A captcha means you claim it yourself, and you're told. |
-| Check for new quests every | 30 min | 0 = only when you open the Quests page. |
+| Check for new quests every | 30 min | 0 disables periodic polling; Discord quest-list responses and manual refresh can still update tracking. |
 | Quests button in the chat header | on | Green while a quest runs, gold when there's something to claim. |
 | Now-playing panel (desktop) | on | Progress bar above your account, only while a quest runs. |
 | Notifications | on | Finishes and failures. Tapping one opens the board. |
@@ -191,7 +195,7 @@ node test/harness.js questify-completer.js
 ```
 
 The harness runs the plugin against a mock Sunbird runtime, a fake quest server, a fake
-activity backend and a fake clock: 37 scenarios covering the plugin header (parsed the way
+activity backend and a fake clock: 47 scenarios covering the plugin header (parsed the way
 Sunbird reads it), pacing against a simulated "too fast" check, queue order, game
 heartbeats, the activity flow and its cleanup, the board's rows, Orb totals and ETAs,
 claiming (including captchas), Windows' empty-header quirk, heartbeats Discord ignores, halting on a 401, several signed-in accounts, the header button, the now-playing panel, mobile, stop,
